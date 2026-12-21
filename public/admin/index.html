@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Адмін ВПУ | 22</title>
+<style>
+body {
+  margin:0;
+  padding:20px;
+  background:linear-gradient(145deg,#071d16,#12452c);
+  color:white;
+  font-family:Arial;
+}
+.card {
+  max-width:450px;
+  margin:30px auto;
+  padding:22px;
+  border:1px solid #d9b45b;
+  border-radius:20px;
+  background:#102b20;
+}
+h1,h2 {color:#ffd978;text-align:center}
+input,button {
+  width:100%;
+  padding:14px;
+  margin:8px 0;
+  box-sizing:border-box;
+  border-radius:10px;
+  border:0;
+  font-size:16px;
+}
+button {
+  background:#d9ae46;
+  font-weight:bold;
+}
+.user {
+  padding:12px;
+  border-bottom:1px solid #777;
+}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>👑 Адмін ВПУ | 22</h1>
+<div id="login">
+<h2>Вхід адміністратора</h2>
+<input id="password" type="password" placeholder="Пароль адміністратора">
+<button onclick="login()">Увійти</button>
+</div>
+
+<div id="panel" style="display:none">
+<h2>🎄 Учасники розіграшу</h2>
+<h2 id="count">0</h2>
+<div id="users"></div><div style="text-align:center;margin-top:25px">
+  <h2>🎡 Новорічна рулетка</h2>
+  <div id="wheel"
+  style="font-size:45px;padding:25px;
+  border:3px solid #d9ae46;border-radius:50%;
+  margin:20px auto;width:180px;height:180px;
+  display:flex;align-items:center;justify-content:center">
+  🎁
+  </div>
+
+  <h2 id="winner">Очікуємо переможця</h2>
+  <p id="attempts">Залишилось 5 перемог</p>
+  <button onclick="spin()">🎡 Крутити рулетку</button>
+  <div id="history"></div>
+</div>
+<button onclick="loadUsers()">Оновити список</button>
+</div>
+</div>
+
+<script>
+async function login() {
+  const password = document.getElementById('password').value;
+  const r = await fetch('/api/admin/login', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({password})
+  });
+  const data = await r.json();
+
+  if (!r.ok) {
+    alert(data.error || 'Помилка входу');
+    return;
+  }
+
+  sessionStorage.setItem('adminToken', data.token);
+  document.getElementById('login').style.display='none';
+  document.getElementById('panel').style.display='block';
+  loadUsers();
+}
+
+async function loadUsers() {
+  const r = await fetch('/api/admin/users', {
+    headers:{
+      'Authorization':'Bearer '+sessionStorage.getItem('adminToken')
+    }
+  });
+
+  if (!r.ok) {
+    alert('Потрібно увійти знову');
+    return;
+  }
+
+  const data = await r.json();
+  document.getElementById('count').textContent =
+    'Усього учасників: '+data.length;
+
+  document.getElementById('users').innerHTML = data.map(u =>
+    '<div class="user"><b>'+escapeHTML(u.username)+'</b><br>'+
+    escapeHTML(u.wish || '')+'</div>'
+  ).join('');
+}
+
+function escapeHTML(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;',
+    '"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+let winners = [];
+let spinning = false;
+async function spin() {
+  if (spinning) return;
+
+  spinning = true;
+
+  const token = sessionStorage.getItem('adminToken');
+  const wheel = document.getElementById('wheel');
+  const winnerBox = document.getElementById('winner');
+
+  winnerBox.textContent = '🎄 Крутимо рулетку...';
+
+  wheel.style.transition =
+    'transform 10s cubic-bezier(.15,.8,.2,1)';
+  wheel.style.transform = 'rotate(1800deg)';
+
+  try {
+    const response = await fetch('/api/admin/spin', {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + token
+      }
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      alert(data.error);
+      spinning = false;
+      return;
+    }
+
+    setTimeout(async () => {
+      winnerBox.textContent =
+        '🏆 ' + data.winner.username;
+
+      wheel.style.transition = 'none';
+      wheel.style.transform = 'rotate(0deg)';
+
+      await loadWinners();
+      spinning = false;
+    }, 10000);
+
+  } catch (error) {
+    alert('Помилка сервера!');
+    spinning = false;
+  }
+}
+
+async function loadWinners() {
+  const response = await fetch('/api/admin/winners', {
+    headers: {
+      'Authorization': 'Bearer ' +
+      sessionStorage.getItem('adminToken')
+    }
+  });
+
+  const data = await response.json();
+  winners = data.map(w => w.username);
+
+  document.getElementById('attempts').textContent =
+    'Залишилось ' + (5 - winners.length) + ' перемог';
+
+  document.getElementById('history').innerHTML =
+    data.map((w, i) =>
+      '<p>' + (i + 1) + '. 🏆 ' +
+      escapeHTML(w.username) + '</p>'
+    ).join('');
+}() {
+  if (spinning) return;
+
+  if (winners.length >= 5) {
+    alert('Усі 5 переможців уже обрані!');
+    return;
+  }
+
+  const token = sessionStorage.getItem('adminToken');
+
+  const response = await fetch('/api/admin/users', {
+    headers: {
+      'Authorization': 'Bearer ' + token
+    }
+  });
+
+  const users = await response.json();
+  const available = users.filter(
+    u => !winners.includes(u.username)
+  );
+
+  if (available.length === 0) {
+    alert('Недостатньо учасників!');
+    return;
+  }
+
+  spinning = true;
+
+  const wheel = document.getElementById('wheel');
+  const winnerBox = document.getElementById('winner');
+
+  wheel.style.transition = 'transform 10s cubic-bezier(.15,.8,.2,1)';
+  wheel.style.transform = 'rotate(1800deg)';
+
+  winnerBox.textContent = '🎄 Крутимо...';
+
+  setTimeout(() => {
+    const winner = available[
+      Math.floor(Math.random() * available.length)
+    ];
+
+    winners.push(winner.username);
+
+    wheel.style.transition = 'none';
+    wheel.style.transform = 'rotate(0deg)';
+
+    winnerBox.textContent = '🏆 ' + winner.username;
+
+    document.getElementById('attempts').textContent =
+      'Залишилось ' + (5 - winners.length) + ' перемог';
+
+    document.getElementById('history').innerHTML =
+      winners.map((u,i) =>
+        '<p>' + (i+1) + '. 🏆 ' + escapeHTML(u) + '</p>'
+      ).join('');
+
+    spinning = false;
+  }, 10000);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Новорічний розіграш ВПУ | 22</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  color: white;
+  background: linear-gradient(145deg,#071d16,#12452c,#071d16);
+  min-height: 100vh;
+  padding: 20px;
+}
+.card {
+  max-width: 440px;
+  margin: 35px auto;
+  padding: 25px;
+  border: 1px solid #d9b45b;
+  border-radius: 22px;
+  background: rgba(0,0,0,.35);
+  text-align: center;
+}
+h1 { color: #ffd978; font-size: 27px; }
+h2 { color: #ffd978; }
+input, textarea {
+  width: 100%;
+  padding: 15px;
+  margin: 10px 0;
+  border-radius: 12px;
+  border: 1px solid #d9b45b;
+  font-size: 16px;
+}
+textarea { min-height: 100px; }
+button {
+  width: 100%;
+  padding: 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #d9ae46;
+  color: #172318;
+  font-size: 17px;
+  font-weight: bold;
+}
+.small { color: #d8d8d8; font-size: 14px; }
+#letter { display:none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div style="font-size:65px">🎄</div>
+  <h1>Новорічний розіграш</h1>
+  <h2>ВПУ | 22 🎁</h2>
+
+  <p>Зареєструйся та візьми участь у новорічному розіграші подарунків!</p>
+
+  <div id="registration">
+    <input id="username" placeholder="Твій Telegram @username">
+    <button onclick="next()">Далі 🎅</button>
+    <p class="small">Вкажи свій справжній Telegram username.</p>
+  </div>
+
+  <div id="letter">
+    <h2>🎅 Лист Діду Морозу</h2>
+    <p>Напиши своє новорічне побажання!</p>
+    <textarea id="wish" placeholder="Дорогий Діду Морозе..."></textarea>
+    <button onclick="register()">Взяти участь 🎁</button>
+  </div>
+
+  <div id="success" style="display:none">
+    <h2>🎉 Дякуємо!</h2>
+    <p>Дякуємо, що приймаєте участь у розіграші подарунків на Новий рік від ВПУ | 22!</p>
+    <p>Бажаємо удачі! 🍀</p>
+  </div>
+</div>
+
+<script>
+function next() {
+  const u = document.getElementById('username').value.trim();
+  if (!/^@[a-zA-Z0-9_]{5,32}$/.test(u)) {
+    alert('Введіть правильний Telegram username!');
+    return;
+  }
+  document.getElementById('registration').style.display='none';
+  document.getElementById('letter').style.display='block';
+}
+
+async function register() {
+  const username = document.getElementById('username').value.trim();
+  const wish = document.getElementById('wish').value.trim();
+
+  try {
+    const response = await fetch('/api/register', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ username, wish })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      alert(result.error);
+      return;
+    }
+
+    document.getElementById('letter').style.display = 'none';
+    document.getElementById('success').style.display = 'block';
+
+  } catch (error) {
+    alert('Помилка з’єднання із сервером!');
+  }
+}
+</script>
+</body>
+</html>
